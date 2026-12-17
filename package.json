@@ -18,6 +18,8 @@
     "tauri": "tauri",
     "app:dev": "tauri dev",
     "app:build": "tauri build",
+    "web:build": "pnpm build && cargo build --release --manifest-path src-tauri/crates/hpp/Cargo.toml --bin hghub_web",
+    "web:start": "src-tauri/crates/hpp/target/release/hghub_web",
     "android:init": "tauri android init",
     "android:icons": "node scripts/sync-android-icons.mjs",
     "android:dev": "tauri android dev",

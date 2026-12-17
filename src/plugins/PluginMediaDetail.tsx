@@ -25,6 +25,7 @@ import { setMobileOrientation } from "../orientation";
 import { isMobile } from "../environment";
 import MediaDetailSheet from "./MediaDetailSheet";
 import { peekMetadata, storeMetadata } from './metadataCache';
+import { cleanDisplayText } from "../format";
 
 /** Only explicit season/episode identities can suggest alignment. Never infer from index. */
 export function alignedEpisode(previous: Episode, episodes: Episode[]) {
@@ -413,14 +414,15 @@ export default function PluginMediaDetail({ plugin, mediaId, onBack, manage, act
   };
   const highlighted = episode?.id || resume?.episodeId;
   const pagedEpisodes = currentList?.episodes.slice(episodePage * 50, (episodePage + 1) * 50) || [];
-  const hasLongEpisodeLabels = currentList?.episodes.some(ep => String(ep.label ?? ep.index).length > 4);
+  const hasLongEpisodeLabels = currentList?.episodes.some(ep => String(cleanDisplayText(ep.label) || ep.index).length > 4);
   const episodesPanel = <div className="hg-episode-picker"><div className="hg-section-title"><h3>选集</h3><span>{detail?.episodeCount ? `共 ${detail.episodeCount} 集` : `${currentList?.episodes.length || 0} 集`}</span></div>
-    {(detail?.playlists.length || 0) > 1 && <div className="hpp-playlists" aria-label="播放列表">{detail?.playlists.map(p=><button key={p.id} aria-pressed={p.id===playlist} className={p.id===playlist?"selected":""} disabled={busy} onClick={()=>chooseList(p.id)}>{p.label||p.id}</button>)}</div>}
+    {(detail?.playlists.length || 0) > 1 && <div className="hpp-playlists" aria-label="播放列表">{detail?.playlists.map(p=><button key={p.id} aria-pressed={p.id===playlist} className={p.id===playlist?"selected":""} disabled={busy} onClick={()=>chooseList(p.id)}>{cleanDisplayText(p.label)||p.id}</button>)}</div>}
     {(currentList?.episodes.length || 0) > 50 && <div className="hg-episode-ranges" aria-label="分集范围">{Array.from({length:Math.ceil((currentList?.episodes.length || 0)/50)},(_,i)=><button key={i} aria-pressed={episodePage===i} onClick={()=>setEpisodePage(i)}>{i*50+1}–{Math.min((i+1)*50,currentList!.episodes.length)}</button>)}</div>}
-    {[...new Set(pagedEpisodes.map(e=>e.season))].map(season=><section key={season??"none"}>{season!==undefined&&<h4>{detail?.seasons?.find(s=>s.number===season)?.label||`第 ${season} 季`}</h4>}<div className={`hpp-episodes${hasLongEpisodeLabels ? " hpp-episodes-labeled" : ""}`}>{pagedEpisodes.filter(e=>e.season===season).map(ep=>{
+    {[...new Set(pagedEpisodes.map(e=>e.season))].map(season=><section key={season??"none"}>{season!==undefined&&<h4>{cleanDisplayText(detail?.seasons?.find(s=>s.number===season)?.label)||`第 ${season} 季`}</h4>}<div className={`hpp-episodes${hasLongEpisodeLabels ? " hpp-episodes-labeled" : ""}`}>{pagedEpisodes.filter(e=>e.season===season).map(ep=>{
       const status = currentList && episodeStates.get(episodeIdentity(catalogue ?? undefined, currentList.id, ep.id));
-      const label = ep.label ?? `第 ${ep.index} 集`;
-      return <button key={ep.id} title={ep.lockReason||ep.title||ep.label} className={highlighted===ep.id?"selected":""} aria-label={label} aria-description={status ? watchLabel[status] : undefined} aria-pressed={highlighted===ep.id} disabled={busy||ep.locked||!canPlay} onClick={()=>beginEpisode(ep)}><span>{ep.label??ep.index}</span>{highlighted===ep.id&&<i aria-hidden="true">▮▮▮</i>}{ep.locked&&<small>不可用</small>}<WatchBadge status={status} placement="episode"/></button>;})}</div></section>)}
+      const cleanLabel = ep.label !== undefined ? cleanDisplayText(ep.label) : undefined;
+      const label = cleanLabel ?? `第 ${ep.index} 集`;
+      return <button key={ep.id} title={cleanDisplayText(ep.lockReason||ep.title||ep.label)} className={highlighted===ep.id?"selected":""} aria-label={label} aria-description={status ? watchLabel[status] : undefined} aria-pressed={highlighted===ep.id} disabled={busy||ep.locked||!canPlay} onClick={()=>beginEpisode(ep)}><span>{cleanLabel??ep.index}</span>{highlighted===ep.id&&<i aria-hidden="true">▮▮▮</i>}{ep.locked&&<small>不可用</small>}<WatchBadge status={status} placement="episode"/></button>;})}</div></section>)}
     {!currentList?.episodes.length && <p className="hg-episode-empty">{detail ? "暂无分集，可尝试其他播放列表" : "正在读取分集…"}</p>}
     {currentList?.next && plugin.methods.includes("media.listEpisodes") && <button className="hg-load-episodes" disabled={busy} onClick={()=>void more()}>加载更多分集</button>}</div>;
   const playbackPanel=<><Notice error={error}/><div className="hpp-playback-options" aria-label="播放选择">{choices && <>
@@ -438,13 +440,13 @@ export default function PluginMediaDetail({ plugin, mediaId, onBack, manage, act
     {active && !busy && choices?.external && <div className="absolute inset-x-4 top-4 z-50"><ExternalPlayback key={choices.external.url} target={choices.external}/></div>}
     {playbackRequested &&
     <PluginPlayer {...presentation} playIntent={playIntent} mode={fullPlayback ? "full" : "preview"} onOpenDetail={openDetail} media={canPlay?media:null} preparing={busy && (transitioning.current || !media)} active={active && !detailOpen && !transitioning.current} position={position.current} error={error} onRetry={refresh}
-      previousPreview={fullPlayback ? previousEpisode ? {title:previousEpisode.label || '上一集',poster} : undefined : presentation.previousPreview}
-      nextPreview={fullPlayback ? nextEpisode ? {title:nextEpisode.label || '下一集',poster} : undefined : presentation.nextPreview}
+      previousPreview={fullPlayback ? previousEpisode ? {title:cleanDisplayText(previousEpisode.label) || '上一集',poster} : undefined : presentation.previousPreview}
+      nextPreview={fullPlayback ? nextEpisode ? {title:cleanDisplayText(nextEpisode.label) || '下一集',poster} : undefined : presentation.nextPreview}
       onPanelChange={panel=>{if(panel==='detail'||panel==='episodes')setNeedsDetail(true);}}
       previewBadge={detailRef.current && <WatchBadge status={watchStatus(plugin.meta.id, detailRef.current)} placement="inline"/>}
-      title={detail?.title||entryItem?.title||presentation.title} author={detail?.author?.name||plugin.meta.name} description={detail?.description||entryItem?.description} score={detail?.score??entryItem?.score} poster={poster}
-      qualityLabel={(choices?.resolver || choices?.source)?.streams.find(s=>s.index===(choices?.resolver || choices?.source)?.streamIndex)?.label}
-      episodeLabel={episode?.label??`第 ${episode?.index??1} 集`} episodeCount={detail?.episodeCount||entryItem?.episodeCount||currentList?.episodes.length}
+      title={cleanDisplayText(detail?.title||entryItem?.title||presentation.title)} author={detail?.author?.name||plugin.meta.name} description={cleanDisplayText(detail?.description||entryItem?.description)} score={detail?.score??entryItem?.score} poster={poster}
+      qualityLabel={cleanDisplayText((choices?.resolver || choices?.source)?.streams.find(s=>s.index===(choices?.resolver || choices?.source)?.streamIndex)?.label)}
+      episodeLabel={episode?.label!==undefined ? cleanDisplayText(episode.label) : `第 ${episode?.index??1} 集`} episodeCount={detail?.episodeCount||entryItem?.episodeCount||currentList?.episodes.length}
       social={detail&&active?<MediaInteractions compact plugin={plugin} detail={detail}/>:undefined}
       onBack={fullPlayback ? leavePlayback : onBack} favorite={!!entry?.favorite} onFavorite={detail||entryItem?()=>void host.put(plugin.meta.id,(detail||entryItem)!,{favorite:!entry?.favorite}).catch(e=>setError(pluginError(e))):undefined}
       onPreviousEpisode={!busy&&previousEpisode&&!previousEpisode.locked?()=>void advanceEpisode(-1):undefined}
@@ -474,7 +476,7 @@ export default function PluginMediaDetail({ plugin, mediaId, onBack, manage, act
     {detailOpen && active && <MediaDetailSheet item={detail || entryItem || null} poster={poster} source={plugin.meta.name}
       favorite={!!entry?.favorite} onFavorite={favoriteAction} onClose={()=>{setDetailOpen(false);if(!homePreview&&!fullPlayback)onBack?.();}}
       onPlay={beginPlayback} busy={busy || !canPlay || !detail || (!media && !currentList?.episodes.some(ep=>!ep.locked) && !currentList?.next)}
-      playLabel={busy ? "正在准备…" : episode ? `继续${episode.label || `第 ${episode.index} 集`}` : resume ? "继续观看" : "立即播放"}
+      playLabel={busy ? "正在准备…" : episode ? `继续${cleanDisplayText(episode.label) || `第 ${episode.index} 集`}` : resume ? "继续观看" : "立即播放"}
       error={error} onRetry={()=>{setError("");setDetailRound(v=>v+1);}}>
       {episodesPanel}
       {detail && <div className="hg-detail-secondary"><button aria-pressed={!!entry?.tracking} onClick={()=>void host.put(plugin.meta.id,detail,{tracking:!entry?.tracking}).catch(e=>setError(pluginError(e)))}>{entry?.tracking ? "已追更" : "追更这部作品"}</button><details><summary>更多作品信息</summary><MediaInteractions plugin={plugin} detail={detail}/><button onClick={manage}>管理此片源</button></details></div>}

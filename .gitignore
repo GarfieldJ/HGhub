@@ -49,3 +49,6 @@ docs/API.md
 /docs/todo.md
 /docs/plugin-protocol/HANDOFF.md
 /rules/
+
+# Local web runtime data
+/data/

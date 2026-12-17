@@ -1,3 +1,4 @@
+import "./webBridge";
 import "./legacyRuntime";
 import "./index.css";
 import React from "react";
